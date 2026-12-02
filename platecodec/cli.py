@@ -22,7 +22,6 @@ from . import samples
 from .codec import EncodeOptions, decode_bytes, encode_plate
 from .plateio import load_image, write_pbm, write_png
 
-
 def _cmd_selftest(_args) -> int:
     from .selftest import run_selftest
 
@@ -95,6 +94,64 @@ def _cmd_bench(args) -> int:
     return bench_main(args.out)
 
 
+def _cmd_migrate(args) -> int:
+    from .migration import migrate_bpl1_file, validate_package
+
+    package = migrate_bpl1_file(
+        args.input,
+        args.output,
+        interval=args.interval,
+        strategy=args.strategy,
+    )
+    validation = validate_package(package)
+    summary = {
+        "input": args.input,
+        "output": args.output,
+        "format": "BPL2",
+        "width": package.width,
+        "height": package.height,
+        "strategy": args.strategy,
+        "interval": package.manifest["anchor_interval"],
+        "segment_count": len(package.manifest["segments"]),
+        "package_bytes": len(package.data),
+        "legacy_bytes": len(package.legacy),
+        "anchored_bytes": len(package.anchored),
+        "validation_ok": validation.ok,
+        "verified_rows": len(validation.verified_rows),
+        "anchor_y": validation.anchor_y,
+        "issues": [issue.to_dict() for issue in validation.issues],
+    }
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    if not validation.ok:
+        print("ERROR: BPL2 catalog validation failed", file=sys.stderr)
+        return 2
+    print(
+        f"migration verified: {package.width}x{package.height}, "
+        f"{len(package.manifest['segments'])} anchored segments -> {args.output}"
+    )
+    return 0
+
+
+def _cmd_migration_inspect(args) -> int:
+    from .migration import load_migration_package, validate_package
+
+    package = load_migration_package(Path(args.input).read_bytes())
+    validation = validate_package(package)
+    report = {
+        "input": args.input,
+        "header": package.header,
+        "schema": package.manifest.get("schema"),
+        "anchor_interval": package.manifest.get("anchor_interval"),
+        "segment_count": package.manifest.get("segment_count"),
+        "legacy_stream": package.manifest.get("legacy_stream"),
+        "anchored_stream": package.manifest.get("anchored_stream"),
+        "segments": package.manifest.get("segments"),
+        "validation": validation.to_dict(),
+    }
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0 if validation.ok else 2
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="platecodec", description="BPL1 binary plate compressor"
@@ -120,6 +177,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_ins = sub.add_parser("inspect", help="validate and summarize a .bpl file")
     p_ins.add_argument("input")
 
+    p_mig = sub.add_parser(
+        "migrate",
+        help="migrate a legacy BPL1 continuous stream to a sealed BPL2 anchor catalog",
+    )
+    p_mig.add_argument("input", help="legacy .bpl stream")
+    p_mig.add_argument("output", help="new .bpl2 migration package")
+    p_mig.add_argument("--interval", type=int, default=8, help="restart interval K")
+    p_mig.add_argument(
+        "--strategy",
+        choices=["edge_restart", "rle"],
+        default="edge_restart",
+        help="transcoded anchored stream strategy",
+    )
+
+    p_mig_inspect = sub.add_parser(
+        "migration-inspect", help="validate and summarize a .bpl2 migration package"
+    )
+    p_mig_inspect.add_argument("input")
+
     p_bench = sub.choices["bench"]
     p_bench.add_argument("--out", default="reports/benchmark.json")
     return parser
@@ -140,6 +216,10 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_decode(args)
     if args.command == "inspect":
         return _cmd_inspect(args)
+    if args.command == "migrate":
+        return _cmd_migrate(args)
+    if args.command == "migration-inspect":
+        return _cmd_migration_inspect(args)
     parser.error(f"unknown command {args.command}")
     return 1
 

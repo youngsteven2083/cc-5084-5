@@ -284,9 +284,10 @@ BPL1 是自定义格式；为便于从真实素材进入管线、以及导出可
 
 ## 9. 参考实现与验证
 
-- 内核包：`platecodec/`（`bits.py` 比特层与可恢复码字读取器；`plate.py` 图版模型；`codec.py` 本规格的编码器/严格流式解码器；`samples.py` 自制内容生成；`plateio.py` 图像互读；`recovery.py` 损坏注入与恢复计量；`analysis.py`/`bench.py` 统计；`cli.py` 命令行；`selftest.py` 自检）。
-- Web 对照窗口：`plateweb/`（`server.py` 风格的 `__init__.py` + `static/index.html` + `styles.css` + `app.js`），所有编解码/统计/恢复数字均来自同一内核的 JSON API，浏览器只做渲染与交互。
-- 验证：`python3 -m platecodec.cli selftest`（8 组核心自检）、`python3 -m platecodec.cli test`（28 个 unittest，含 21 内核 + 7 Web API）、`python3 -m platecodec.cli bench --out reports/benchmark.json`。全部 8 个内置样本（自制线稿、扫描形状、随机/稀疏随机、棋盘、极短交替、全白、全黑）× 5 种策略均断言**逐像素完全恢复**（`total_diff == 0`）。
+- 内核包：`platecodec/`（`bits.py` 比特层与可恢复码字读取器；`plate.py` 图版模型；`codec.py` 本规格的编码器/严格流式解码器；`samples.py` 自制内容生成；`plateio.py` 图像互读；`recovery.py` 损坏注入与恢复计量；`migration.py` BPL1→BPL2 锚段迁移、密封目录、全局恢复行走与跨参考移植诊断；`analysis.py`/`bench.py` 统计；`cli.py` 命令行；`selftest.py` 自检）。
+- Web 对照窗口：`plateweb/`（`server.py` 风格的 `__init__.py` + `static/index.html` + `styles.css` + `app.js`），所有编解码/统计/恢复/迁移数字均来自同一内核的 JSON API，浏览器只做渲染与交互。
+- 迁移固定夹具：`scripts/build_migration_fixtures.py` 生成 `tests/fixtures/migration/` 下的窄幅尾组、锚前缀截断、长白行、受损参考、同载荷异参考移植产物与 `migration_fixtures.json`（含 SHA-256 和期望恢复快照）；生成器重复运行应得到相同哈希。
+- 验证：`python3 -m platecodec.cli selftest`（8 组核心自检）、`python3 -m platecodec.cli test`（45 个 unittest：21 内核 + 7 Web API + 13 BPL2 迁移 + 4 迁移 HTTP API）、`python3 -m platecodec.cli bench --out reports/benchmark.json`。全部 8 个内置样本（自制线稿、扫描形状、随机/稀疏随机、棋盘、极短交替、全白、全黑）× 5 种策略均断言**逐像素完全恢复**（`total_diff == 0`）。
 
 ## 10. 最小解码伪代码
 
@@ -305,3 +306,136 @@ for y in 0..height-1:
     if flags & RESTART or mode != EDGE: ref = row
     emit row y
 ```
+
+---
+
+## 11. BPL2 重启锚与参考代次迁移容器
+
+BPL2 是迁移/恢复容器，不是对 BPL1 行码型的替换。它同时保存：
+
+1. `LEG1`：旧连续 BPL1 流的**逐字节副本**，仍由第 2–4 节的原始工具读取；
+2. `ROW1`：把历史板解码后重新编码得到的合法 BPL1 流，按段插入行级重启锚；
+3. `MNF1`：带封印的 JSON 分段恢复目录，记录段边界、锚身份、每行参考行身份/代次、载荷与像素校验值。
+
+所有历史行和迁移行都复用 `platecodec.codec.decode_row_payload`，不另写一套 EDGE 预测器。
+
+### 11.1 BPL2 固定头（40 字节，小端）
+
+| 偏移 | 长度 | 字段 | 约束 |
+|---:|---:|---|---|
+| 0 | 4 | magic | ASCII `BPL2` |
+| 4 | 1 | version | `2` |
+| 5 | 1 | header flags | `0` |
+| 6 | 2 | width | `1..4096`（Web 上限） |
+| 8 | 2 | height | `1..4096`（Web 上限） |
+| 10 | 1 | anchor interval `K` | `edge_restart` 为用户 K；`rle` 策略目录 K=1 |
+| 11 | 1 | reserved | `0` |
+| 12 | 2 | segment count | `ceil(height / K)` |
+| 14 | 2 | header CRC16 | `crc16(bytes[4:14])`，算法同 BPL1（`binascii.crc_hqx(..., 0)`） |
+| 16 | 4 | manifest offset | 通常为 40 |
+| 20 | 4 | manifest length | `MNF1` payload 长度 |
+| 24 | 4 | legacy offset | `LEG1` chunk 起点 |
+| 28 | 4 | legacy length | 旧 BPL1 字节数 |
+| 32 | 4 | row-stream offset | `ROW1` chunk 起点 |
+| 36 | 4 | row-stream length | 新 BPL1 字节数 |
+
+### 11.2 TLV chunk
+
+每个 chunk 为：
+
+```text
+kind[4] | length u32LE | chunk_crc16 u16LE | flags u16LE | payload[length]
+```
+
+- `kind`：`MNF1`、`LEG1`、`ROW1`；写入顺序固定为 manifest、legacy、row stream。
+- `chunk_crc16` 覆盖精确 payload；`flags` 保留且必须为 `0`。
+- 容器加载时校验 BPL2 头 CRC、各 chunk 边界、chunk CRC 和 kind；偏移/长度越界即 `MigrationFormatError`。
+
+`MNF1` payload 是 UTF-8 JSON。文件中的 JSON 使用缩进以便检查；目录封印另对“删除 `manifest_crc16` 后、`sort_keys=True, separators=(",",":")` 的规范 JSON”计算 CRC16，并把整数写入 `manifest_crc16`。因此修改任意目录字段都会使 `verify_manifest_seal` 失败。
+
+### 11.3 目录 schema
+
+Schema 名：
+
+```text
+bpl2-anchored-segment-catalog/v2
+```
+
+顶层包含 `schema`、`format="BPL2"`、`format_version=2`、`width/height`、`anchor_strategy`、`anchor_interval`、`segment_count`、`legacy_stream`、`anchored_stream`、`segments[]`、`rows[]`。两个流记录均保存 `length/crc16/sha256`；`legacy_stream` 还声明其为逐字节保留的历史连续流。
+
+每个 `rows[y]` 记录：
+
+- 逻辑行号 `y`；
+- `generation`：所属段 ID（从 0 开始）；
+- 稳定行身份 `row_id = bpl2:y{y:05d}:g{generation:003}:{pixel_crc16:04x}:{sha256(packed_row)[:24]}`；
+- `pixel_crc16` 与 `row_sha256`（均针对 MSB 打包、零填充后的规范行字节）；
+- BPL1 模式、flags、restart、`payload_len`、`payload_crc16`、物理 `block_offset/payload_offset/block_len`；
+- 非锚行的 `reference_y=y-1`、`reference_row_id` 与 `reference_generation`；锚行三者为 `null`。
+
+每个 `segments[s]` 记录：
+
+- `segment_id/generation`；
+- 闭区间 `start_y..end_y` 与半开 `end_exclusive`；
+- `anchor_y=start_y`、`anchor_row_id`、`anchor_pixel_crc16`、`anchor_sha256`；
+- 锚块物理偏移/长度、整段首块偏移与 `last_block_end`；
+- `segment_blocks_crc16 = crc16(concat(segment 内所有 ROW1 row blocks))`；
+- `rows` 逻辑行号列表。
+
+目录在生成时必须满足：每个段首块带 `RESTART_FLAG`，模式只能是 `RLE(0)` 或 `RAW(2)`，并用 `ref=None` 自包含解码成功；整包 `decode_all_migrated` 必须与独立 `decode_bytes(LEG1)` 得到同一 `Plate`。
+
+### 11.4 从任意有效锚预览一段
+
+`decode_segment(package, segment_id=..., anchor_y=..., stop_y=..., verify_identity=True)`：
+
+1. 用目录中的段物理范围定位 `ROW1` 块；
+2. 从该段目录锚开始，以 `ref=None` 调用原 BPL1 行解码器；
+3. 对每行复核 payload CRC、像素 CRC、打包行 SHA-256 和目录 `row_id`；
+4. `stop_y` 只截断输出，不改变锚验证；未验证身份的行不能作为恢复结果。
+
+HTTP 对应 `POST /api/migration/segment`，请求可传 `package_b64` 与 `segment_id` 或 `anchor_y`，可选 `stop_y`。
+
+### 11.5 截断、错误传播与“假锚”禁令
+
+恢复行走全局逻辑 Y 顺序，而不是各自独立扫描段：
+
+- 从 `ROW1` 的 16 字节 BPL1 帧头后按物理块前进，逻辑 Y 从 0 递增；
+- 行前缀不完整、sync/保留字非法、flags/长度越界、声明块超出流尾：标记 `truncated/hdr_error/sync_error`；
+- payload CRC 失败：`crc_fail`；预测解码拒绝：`decode_fail`；像素 CRC 不符：`pix_mismatch`；解码像素与目录身份不符：`identity_mismatch`；
+- 发生故障后，当前 EDGE 参考链冻结；后续不能确认的非锚完整块标记 `propagated`，直到遇到下一个通过全部认证的目录锚；
+- 只有同时满足以下条件的候选位置才能成为恢复锚：
+  1. 位于当前故障逻辑 Y 之后且对应目录中 `anchor_y >= after_y` 的段锚；
+  2. 块前缀/sync/flags/长度合法且 payload CRC 正确；
+  3. 带 `RESTART_FLAG` 且模式为 RLE/RAW；
+  4. 以 `ref=None` 和正确逻辑 Y 经原始预测器解码成功；
+  5. 像素 CRC、完整 SHA-256、`row_id` 与目录锚完全一致。
+
+不完整锚（例如只切到锚行前缀或半个 payload）最多进入 `anchors_rejected`，绝不能写入 `anchors_available` 或被报告为 `recovered`。第一个认证锚在故障之后被标记 `recovered`，并设置 `recovered_at`；错误范围为首个坏行到最后一个传播/未确认行。若到流尾仍无认证锚，`recovered_at=null`，尾部逻辑行标记 `missing`。
+
+标准状态词为：`ok`、`anchor_ok`、`recovered`、`truncated`、`unconfirmed`、`crc_fail`、`decode_fail`、`pix_mismatch`、`identity_mismatch`、`wrong_reference`、`sync_error`、`hdr_error`、`anchor_unavailable`、`propagated`、`missing`。
+
+### 11.6 跨文件同载荷/异参考移植
+
+固定对照为 16×3、K=2：
+
+- 源 A：`y0=全白`、`y1=全黑`、`y2=交替条纹`；
+- 目标 B：`y0=全黑`、`y1=全白`、`y2=同一交替条纹`；
+- A/B 的 y1 均为 EDGE、零边缘且 `start_xor=1`，物理 payload 都是 `b"\xc0"`；
+- 同一 payload 在白色参考下解出全黑行，在黑色参考下解出全白行。
+
+把源 y1 物理块移植到目标文件后，payload CRC 仍可正确，但该块携带源图的像素 CRC；在目标前一参考行下严格 `decode_bytes` 会抛出 `PixelCRCError`，诊断报告给出 `wrong_reference=true`、`strict_error_type="PixelCRCError"`、存储/重算像素 CRC、与源原行及目标原行的像素差，以及两个参考行身份。`y=2` 是 RLE 重启锚，独立解码且像素 CRC/内容正确，因此错误引用不会污染后续合法重启点。
+
+### 11.7 命令、API 与夹具入口
+
+```bash
+python3 -m platecodec.cli migrate old.bpl new.bpl2 --interval 8 --strategy edge_restart
+python3 -m platecodec.cli migration-inspect new.bpl2
+python3 scripts/build_migration_fixtures.py
+```
+
+Web API：
+
+- `POST /api/migrate`：来源图版 + `interval/strategy/recovery`，返回 BPL2 包、封印目录、校验、板图与可选恢复报告；
+- `POST /api/migration/segment`：按 `segment_id`/`anchor_y`/`stop_y` 解码并验证一段；
+- `GET /api/migration/cross-reference`：返回三块跨参考 BPL1 与移植诊断。
+
+界面的 “BPL2 迁移” 标签页提供五个确定性场景、段选择、`stop_y`、BPL2/跨参考文件下载，并用画布叠加红色错误范围、橙色传播行、绿色认证/恢复锚与蓝色段边界。

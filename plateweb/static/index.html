@@ -16,6 +16,7 @@
     </div>
   </div>
   <div class="top-actions">
+    <button id="btnGoMigration" class="btn ghost" type="button">BPL2 迁移实验室</button>
     <button id="btnBench" class="btn ghost" type="button">运行全内容基准</button>
     <a class="btn ghost" href="/SPEC.md" target="_blank" rel="noopener">格式约定 SPEC.md</a>
   </div>
@@ -113,6 +114,7 @@
         <button class="tab active" data-view="decoded" type="button">解码图版</button>
         <button class="tab" data-view="original" type="button">原始图版</button>
         <button class="tab" data-view="corrupt" type="button" id="tabCorrupt" hidden>损坏恢复图版</button>
+        <button class="tab" data-view="migration" type="button" id="tabMigration">BPL2 迁移</button>
       </div>
       <label class="check compact"><input id="diffToggle" type="checkbox" checked> 差异着色（红=不一致）</label>
       <span id="viewLabel" class="view-label mono"></span>
@@ -181,6 +183,75 @@
       <a href="/SPEC.md" target="_blank" rel="noopener">阅读完整格式约定与恢复语义 →</a>
     </details>
   </aside>
+
+  <!-- ===================== 底部全宽：BPL2 迁移实验室 ===================== -->
+  <section class="panel migration-panel" id="migrationPanel" aria-label="BPL2 迁移实验室">
+    <div class="mig-head">
+      <div>
+        <h2>4 · 旧连续行流 → 重启锚 + 参考代次布局</h2>
+        <p class="hint">
+          <code>LEG1</code> 字节级保留旧 BPL1 连续流；<code>ROW1</code> 转码为带行级 RLE 重启锚的流；
+          <code>MNF1</code> 封存段边界、参考行身份、载荷/像素校验与代次谱系。不完整行不会被登记为有效锚。
+        </p>
+      </div>
+      <span class="mig-badge">BPL2 · schema v2</span>
+    </div>
+
+    <div class="migration-grid">
+      <div class="mig-controls">
+        <label class="field">
+          <span>锚点间隔 K（新 ROW1 段长）</span>
+          <select id="migInterval">
+            <option value="2">2</option>
+            <option value="4" selected>4</option>
+            <option value="8">8</option>
+            <option value="16">16</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>转码策略</span>
+          <select id="migStrategy">
+            <option value="edge_restart" selected>edge_restart · EDGE 预测 + 周期重启锚</option>
+            <option value="rle">rle · 每行独立重启锚</option>
+          </select>
+        </label>
+
+        <div class="mig-scenario-title">一键复现要求场景</div>
+        <div class="mig-scenario-grid">
+          <button type="button" class="btn small mig-scenario" data-scenario="narrow-local">窄幅尾组截断 → 下锚恢复</button>
+          <button type="button" class="btn small mig-scenario" data-scenario="narrow-prefix">锚行前缀截断 → 拒绝假锚</button>
+          <button type="button" class="btn small mig-scenario" data-scenario="long-white">长白行 + 中断重试</button>
+          <button type="button" class="btn small mig-scenario" data-scenario="damaged-ref">受损参考 → 传播边界</button>
+          <button type="button" class="btn small mig-scenario" data-scenario="cross-ref">同载荷 / 异参考移植</button>
+        </div>
+
+        <button id="btnMigrateCurrent" class="btn primary" type="button">迁移当前来源图版（干净目录）</button>
+        <div class="row-inline two">
+          <button id="btnMigSegment" class="btn" type="button" disabled>从所选锚段解码</button>
+          <button id="btnMigDownload" class="btn" type="button" disabled>下载 BPL2</button>
+        </div>
+
+        <label class="field">
+          <span>预览段：任意目录有效锚</span>
+          <select id="migSegmentSelect" disabled></select>
+        </label>
+        <label class="field">
+          <span>段内截止行 stop_y（留空 = 整段）</span>
+          <input id="migStopY" type="number" min="0" placeholder="例如段起点 + 1">
+        </label>
+        <div id="migStatus" class="run-status" role="status"></div>
+      </div>
+
+      <div class="mig-output">
+        <div id="migSummary" class="mig-summary">
+          <p class="hint">选择一个场景，或先在上方选择图版后点击「迁移当前来源图版」。结果会切换到中间画布：红色圈出坏行/截断范围，橙色标出 EDGE 传播行，绿色标出认证恢复锚与后续合法重启点。</p>
+        </div>
+        <div id="migValidation" class="mig-validation"></div>
+        <div id="migReport" class="mig-report"></div>
+        <div id="migCross" class="mig-cross"></div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <!-- 基准报告弹层 -->

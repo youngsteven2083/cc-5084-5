@@ -1,7 +1,9 @@
-"""BPL1 binary plate codec core.
+"""BPL1/BPL2 binary plate codec core.
 
 A self-contained black/white plate compressor using intra-line run lengths
-and edge-change prediction against the previous reference row.
+and edge-change prediction against the previous reference row.  The
+``migration`` module preserves legacy continuous BPL1 streams and builds
+anchored BPL2 packages with sealed segment/recovery catalogs.
 """
 
 from .plate import Plate
@@ -27,6 +29,29 @@ from .codec import (
     FRAME_HEADER_SIZE,
     ROW_HEADER_SIZE,
 )
+from .migration import (
+    MIGRATION_MAGIC,
+    MIGRATION_VERSION,
+    MIGRATION_SCHEMA,
+    MigrationError,
+    MigrationFormatError,
+    MigrationCatalogError,
+    MigrationPackage,
+    MigrationRecoveryReport,
+    ReferenceTransplantReport,
+    build_migration_package,
+    load_migration_package,
+    migrate_bpl1_bytes,
+    migrate_bpl1_file,
+    decode_segment,
+    decode_all_migrated,
+    validate_package,
+    recover_migration_stream,
+    run_migration_recovery,
+    build_cross_reference_pair,
+    diagnose_reference_transplant,
+    migration_lab_analysis,
+)
 
 __all__ = [
     "Plate",
@@ -50,6 +75,27 @@ __all__ = [
     "FORMAT_VERSION",
     "FRAME_HEADER_SIZE",
     "ROW_HEADER_SIZE",
+    "MIGRATION_MAGIC",
+    "MIGRATION_VERSION",
+    "MIGRATION_SCHEMA",
+    "MigrationError",
+    "MigrationFormatError",
+    "MigrationCatalogError",
+    "MigrationPackage",
+    "MigrationRecoveryReport",
+    "ReferenceTransplantReport",
+    "build_migration_package",
+    "load_migration_package",
+    "migrate_bpl1_bytes",
+    "migrate_bpl1_file",
+    "decode_segment",
+    "decode_all_migrated",
+    "validate_package",
+    "recover_migration_stream",
+    "run_migration_recovery",
+    "build_cross_reference_pair",
+    "diagnose_reference_transplant",
+    "migration_lab_analysis",
 ]
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"

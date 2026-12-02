@@ -15,15 +15,20 @@ const MODE_LABEL = {
   raw: "raw 原始位图",
 };
 const STATUS_LABEL = {
-  ok: "正常", recovered: "已恢复", unverified: "未验证(最佳努力)",
+  ok: "正常", recovered: "已恢复", anchor_ok: "锚有效", unverified: "未验证(最佳努力)",
   crc_fail: "CRC 失败", corrupt: "损坏", decode_fail: "解码拒绝",
-  pix_mismatch: "像素校验不符", truncated: "截断", missing: "缺失",
-  sync_error: "同步丢失", hdr_error: "行头非法", lost_chain: "预测链丢失",
+  pix_mismatch: "像素校验不符", identity_mismatch: "目录身份不符",
+  wrong_reference: "错误参考", truncated: "截断", unconfirmed: "未确认",
+  missing: "缺失", propagated: "错误传播", sync_error: "同步丢失",
+  hdr_error: "行头非法", anchor_unavailable: "锚不可用", lost_chain: "预测链丢失",
 };
 const BAD_NO_RENDER = new Set([
-  "crc_fail", "corrupt", "decode_fail", "pix_mismatch",
-  "truncated", "missing", "sync_error", "hdr_error", "lost_chain",
+  "crc_fail", "corrupt", "decode_fail", "pix_mismatch", "identity_mismatch",
+  "truncated", "unconfirmed", "missing", "sync_error", "hdr_error",
+  "anchor_unavailable", "propagated", "lost_chain",
 ]);
+const WARN_STATUSES = new Set(["unverified", "propagated", "unconfirmed"]);
+const GOOD_STATUSES = new Set(["ok", "recovered", "anchor_ok"]);
 
 const CHART = { W: 900, H: 150, L: 40, R: 12, T: 12, B: 26 };
 
@@ -43,6 +48,7 @@ const state = {
   hoverRow: null,
   showDiff: true,
   upload: null,           // {imageData,w,h}
+  migration: null,        // latest BPL2 lab result/view descriptor
 };
 
 // ---------------------------------------------------------------- utilities
@@ -443,6 +449,7 @@ document.querySelectorAll(".tab").forEach((t) => {
     if (v === "decoded") showDecodedView();
     else if (v === "original") showOriginalView();
     else if (v === "corrupt") showCorruptView();
+    else if (v === "migration") showMigrationTab();
   });
 });
 
@@ -455,6 +462,11 @@ function renderPlate() {
   const { w, h, packed } = view;
   canvas.width = w;
   canvas.height = h;
+  const scroll = $("canvasScroll");
+  const maxCssWidth = Math.max(160, scroll.clientWidth - 28);
+  const preferredCssWidth = w < 96 ? Math.min(560, w * 36) : w;
+  canvas.style.width = `${Math.min(preferredCssWidth, maxCssWidth)}px`;
+  canvas.style.height = "auto";
   const ctx = canvas.getContext("2d");
   const img = ctx.createImageData(w, h);
   const d = img.data;
@@ -474,7 +486,8 @@ function renderPlate() {
         else { R = 255; G = 228; B = 224; }
       } else {
         R = G = B = bit ? 20 : 255;
-        if (state.showDiff && orig && view.kind !== "original") {
+        if (state.showDiff && orig && view.kind !== "original" &&
+            view.kind !== "migration_segment") {
           const ob = bitAt(orig, w, x, y);
           if (ob !== bit) { R = 214; G = 32; B = 32; }
         }
@@ -488,6 +501,7 @@ function renderPlate() {
 }
 
 function drawRowOverlays(ctx, w, h) {
+  drawMigrationOverlays(ctx, w, h);
   if (state.hoverRow != null && state.hoverRow !== state.selectedRow) {
     ctx.fillStyle = "rgba(43,78,246,0.10)";
     ctx.fillRect(0, state.hoverRow, w, 1);
@@ -574,9 +588,9 @@ function renderChart() {
     let color = "#3a6bff";
     if (view.statuses) {
       const st = view.statuses[y];
-      if (st === "ok" || st === "recovered") color = "#1f9d55";
-      else if (st === "unverified") color = "#e68a00";
-      else if (BAD_NO_RENDER.has(st) || st === "pix_mismatch") color = "#d92d20";
+      if (GOOD_STATUSES.has(st)) color = "#1f9d55";
+      else if (WARN_STATUSES.has(st)) color = "#e68a00";
+      else if (BAD_NO_RENDER.has(st) || st === "pix_mismatch" || st === "wrong_reference") color = "#d92d20";
     }
     ctx.fillStyle = color;
     ctx.fillRect(x, yTop, barW, Math.max(1, bh));
@@ -599,8 +613,8 @@ function renderChart() {
     ctx.strokeRect(x - 1, CHART.T - 2, Math.max(3, slot + 1), plotH + 4);
   }
 
-  $("chartHint").textContent = view.kind === "corrupt"
-    ? "红=失效/丢失行，橙=未验证最佳努力，绿=恢复/正常；点击柱条定位"
+  $("chartHint").textContent = (view.kind === "corrupt" || view.kind.startsWith("migration"))
+    ? "红=失效/错误引用，橙=传播/未确认，绿=恢复/有效锚；点击柱条定位"
     : "纵轴：与原始图版不一致的像素数（干净往返应全为 0）；点击柱条定位行";
 }
 
@@ -639,10 +653,13 @@ function selectRow(y, x) {
   renderPlate();
   renderChart();
   renderRowDetail(x);
-  document.querySelectorAll(".corr-row").forEach((el) => {
+  const rowScope = state.view && state.view.kind.startsWith("migration")
+    ? "#migReport"
+    : "#corrRows";
+  document.querySelectorAll(`${rowScope} .corr-row`).forEach((el) => {
     el.classList.toggle("sel", Number(el.dataset.y) === y);
   });
-  const sel = document.querySelector(`.corr-row[data-y="${y}"]`);
+  const sel = document.querySelector(`${rowScope} .corr-row[data-y="${y}"]`);
   if (sel) sel.scrollIntoView({ block: "nearest" });
 }
 
@@ -678,16 +695,17 @@ function renderRowDetail(clickX) {
 
   const cr = view.corrRows ? view.corrRows[y] : null;
   if (cr) {
-    const cls = ["ok", "recovered"].includes(cr.status) ? "b-ok"
-      : cr.status === "unverified" ? "b-unverified" : "b-bad";
-    html += `<div><span class="k">恢复状态：</span><span class="badge ${cls}">${STATUS_LABEL[cr.status] || cr.status}</span></div>
-      <div><span class="k">物理层：</span>${escapeHtml(cr.physical)}</div>`;
+    const cls = GOOD_STATUSES.has(cr.status) ? "b-ok"
+      : WARN_STATUSES.has(cr.status) ? "b-unverified" : "b-bad";
+    const physical = cr.physical
+      ? `<div><span class="k">物理层：</span>${escapeHtml(cr.physical)}</div>` : "";
+    html += `<div><span class="k">迁移行状态：</span><span class="badge ${cls}">${STATUS_LABEL[cr.status] || cr.status}</span></div>${physical}`;
     if (cr.error) html += `<div style="grid-column:1/-1;color:#b42318">${escapeHtml(cr.error)}</div>`;
   }
   html += `</div>`;
 
   // differing positions vs original
-  if (state.original) {
+  if (state.original && state.original.packed) {
     const positions = [];
     const w = view.w;
     for (let x = 0; x < w; x++) {
@@ -898,3 +916,608 @@ function renderBench(report, text) {
 syncModeControls();
 $("corruptEnable").dispatchEvent(new Event("change"));
 loadSamples();
+
+// ---------------------------------------------------------------- BPL2 migration lab
+
+const migrationLab = {
+  packageB64: null,
+  package: null,
+  analysis: null,
+  report: null,
+  segment: null,
+  cross: null,
+  crossFiles: null,
+  lastView: null,
+};
+
+function migrationFixtureSource(kind) {
+  if (kind === "narrow") {
+    const w = 8, h = 12;
+    return {
+      kind: "bits", width: w, height: h,
+      packed_b64: bytesToB64(new Uint8Array(h).fill(0x55)),
+    };
+  }
+  if (kind === "long-white") {
+    const w = 256, h = 24;
+    return {
+      kind: "bits", width: w, height: h,
+      packed_b64: bytesToB64(new Uint8Array((w >> 3) * h)),
+    };
+  }
+  const w = 32, h = 32, rb = w >> 3;
+  const packed = new Uint8Array(rb * h);
+  for (let y = 0; y < h; y++) packed.set([0x55, 0x55, 0x55, 0x55], y * rb);
+  return { kind: "bits", width: w, height: h, packed_b64: bytesToB64(packed) };
+}
+
+const MIG_SCENARIOS = {
+  "narrow-local": {
+    source: "narrow", interval: 4, strategy: "edge_restart",
+    label: "窄幅尾组截断 8×12 K=4",
+    recovery: { row: 7, kind: "local_truncate", cut_fraction: 0.5, scenario: "narrow_tail_group_local" },
+  },
+  "narrow-prefix": {
+    source: "narrow", interval: 4, strategy: "edge_restart",
+    label: "锚行前缀截断 8×12 K=4",
+    recovery: { row: 8, kind: "prefix_truncate", cut_fraction: 0.25, scenario: "narrow_anchor_prefix" },
+  },
+  "long-white": {
+    source: "long-white", interval: 8, strategy: "edge_restart",
+    label: "长白行 256×24 K=8", recovery: null,
+  },
+  "damaged-ref": {
+    source: "damaged", interval: 8, strategy: "edge_restart",
+    label: "受损参考 32×32 K=8",
+    recovery: { row: 10, kind: "bitflip", bits: 1, seed: 7, scenario: "damaged_edge_reference" },
+  },
+};
+
+function setMigStatus(text, kind) {
+  const el = $("migStatus");
+  el.textContent = text || "";
+  el.className = "run-status" + (kind ? " " + kind : "");
+}
+
+function migMetric(k, v) {
+  return `<div class="mig-metric"><span class="k">${escapeHtml(k)}</span><span class="v">${escapeHtml(String(v))}</span></div>`;
+}
+
+function activateMigrationTab() {
+  setActiveTab("migration");
+}
+
+function scrollCanvasIntoView() {
+  $("canvasScroll").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+document.querySelectorAll(".mig-scenario").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const key = btn.dataset.scenario;
+    if (key === "cross-ref") {
+      runCrossRef();
+      return;
+    }
+    const cfg = MIG_SCENARIOS[key];
+    const source = migrationFixtureSource(cfg.source);
+    state.source = source;
+    state.sourceLabel = cfg.label;
+    runMigrationRequest(source, cfg);
+  });
+});
+
+$("btnMigrateCurrent").addEventListener("click", () => {
+  if (!state.source) {
+    setMigStatus("请先选择样本或载入图版。", "err");
+    return;
+  }
+  runMigrationRequest(state.source, {
+    interval: parseInt($("migInterval").value, 10),
+    strategy: $("migStrategy").value,
+    label: state.sourceLabel || "当前来源图版",
+    recovery: null,
+  });
+});
+
+$("btnMigSegment").addEventListener("click", () => decodeSelectedMigrationSegment(false));
+$("migSegmentSelect").addEventListener("change", () => {
+  if (migrationLab.packageB64) decodeSelectedMigrationSegment(false);
+});
+$("btnMigDownload").addEventListener("click", downloadMigrationPackage);
+$("btnGoMigration").addEventListener("click", () => {
+  activateMigrationTab();
+  showMigrationTab();
+  $("migrationPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+async function runMigrationRequest(source, cfg) {
+  const interval = cfg.interval ?? parseInt($("migInterval").value, 10);
+  const strategy = cfg.strategy ?? $("migStrategy").value;
+  const btn = $("btnMigrateCurrent");
+  btn.disabled = true;
+  clearErrorBanner();
+  setMigStatus("正在读取旧连续流、转码锚段并密封目录…", "busy");
+  try {
+    const res = await fetch("/api/migrate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source,
+        source_label: cfg.label || "",
+        interval,
+        strategy,
+        recovery: cfg.recovery || null,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok || data.ok === false) {
+      throw new Error((data.error && data.error.message) || `HTTP ${res.status}`);
+    }
+
+    migrationLab.analysis = data;
+    migrationLab.package = data.package;
+    migrationLab.packageB64 = data.package.package_b64;
+    migrationLab.report = data.recovery || null;
+    migrationLab.segment = null;
+    migrationLab.cross = null;
+    state.migration = migrationLab;
+    state.original = {
+      w: data.plate.width,
+      h: data.plate.height,
+      packed: b64ToBytes(data.plate.packed_b64),
+    };
+
+    populateMigrationSegments(data.package.manifest);
+    renderMigrationSummary(data);
+    renderMigrationValidation(data.validation);
+    renderMigrationReport(data.recovery);
+    $("migCross").innerHTML = "";
+    $("btnMigDownload").disabled = false;
+
+    if (data.recovery) {
+      showMigrationRecoveryView(data.recovery, cfg.label);
+    } else {
+      await decodeSelectedMigrationSegment(true);
+    }
+    activateMigrationTab();
+    scrollCanvasIntoView();
+    const segmentCount = data.segment_count ?? data.package.manifest.segment_count;
+    setMigStatus(
+      `迁移完成：${segmentCount} 个锚段，目录校验${data.validation.ok ? "通过" : "存在问题"}。`,
+      data.validation.ok ? "ok" : "err",
+    );
+  } catch (err) {
+    showErrorBanner(err.message);
+    setMigStatus("BPL2 迁移失败：" + err.message, "err");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function populateMigrationSegments(manifest) {
+  const select = $("migSegmentSelect");
+  const previous = select.value;
+  select.innerHTML = "";
+  (manifest.segments || []).forEach((segment) => {
+    const option = document.createElement("option");
+    option.value = String(segment.segment_id);
+    option.textContent =
+      `段 ${segment.segment_id} · y${segment.start_y}–${segment.end_y} · ` +
+      `锚 y${segment.anchor_y} · generation ${segment.generation}`;
+    select.appendChild(option);
+  });
+  if (previous && Array.from(select.options).some((o) => o.value === previous)) {
+    select.value = previous;
+  }
+  $("migStopY").value = "";
+  select.disabled = false;
+  $("btnMigSegment").disabled = false;
+}
+
+async function decodeSelectedMigrationSegment(automatic) {
+  if (!migrationLab.packageB64) {
+    if (!automatic) setMigStatus("请先迁移生成 BPL2 包。", "err");
+    return;
+  }
+  const segmentId = parseInt($("migSegmentSelect").value, 10);
+  const segment = migrationLab.package.manifest.segments.find(
+    (s) => Number(s.segment_id) === segmentId,
+  );
+  const body = { package_b64: migrationLab.packageB64, segment_id: segmentId };
+  const stopRaw = $("migStopY").value.trim();
+  if (stopRaw !== "") {
+    const stopY = parseInt(stopRaw, 10);
+    if (!segment || !Number.isInteger(stopY) || stopY < segment.start_y || stopY > segment.end_y) {
+      setMigStatus(`stop_y 必须是段内整数 [${segment ? segment.start_y : 0}, ${segment ? segment.end_y : 0}]。`, "err");
+      return;
+    }
+    body.stop_y = stopY;
+  }
+
+  setMigStatus("正在从目录锚独立解码所选段并核对行身份…", "busy");
+  try {
+    const res = await fetch("/api/migration/segment", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok || data.ok === false) {
+      throw new Error((data.error && data.error.message) || `HTTP ${res.status}`);
+    }
+    migrationLab.segment = data.segment;
+    showMigrationSegmentView(data);
+    activateMigrationTab();
+    setMigStatus(
+      `段 #${data.segment.segment_id} 从锚 y=${data.segment.anchor_y} 解码 ` +
+      `${data.segment.rows.length} 行，像素 CRC 与 row identity 全部匹配。`,
+      "ok",
+    );
+  } catch (err) {
+    showErrorBanner(err.message);
+    setMigStatus("段解码失败：" + err.message, "err");
+  }
+}
+
+function showMigrationSegmentView(data) {
+  const segment = data.segment;
+  const w = data.package.width;
+  const h = data.package.height;
+  state.selectedRow = null;
+  const view = {
+    kind: "migration_segment",
+    label: `BPL2 段 #${segment.segment_id} · 任意有效锚 y=${segment.anchor_y} 独立解码`,
+    w,
+    h,
+    packed: b64ToBytes(segment.render_packed_b64),
+    diffs: new Array(h).fill(0),
+    statuses: null,
+    corrRows: null,
+    migrationOverlay: {
+      type: "segment",
+      start: segment.start_y,
+      end: segment.end_y,
+      anchor: segment.anchor_y,
+    },
+  };
+  state.view = view;
+  state.viewKind = view.kind;
+  migrationLab.lastView = view;
+  $("viewLabel").textContent = view.label;
+  $("canvasPlaceholder").classList.add("hidden");
+  renderPlate();
+  renderChart();
+  renderRowDetail();
+}
+
+function showMigrationRecoveryView(report, label) {
+  state.selectedRow = null;
+  const rb = (report.width + 7) >> 3;
+  const packed = report.render_packed_b64
+    ? b64ToBytes(report.render_packed_b64)
+    : new Uint8Array(rb * report.height);
+  const view = {
+    kind: "migration_recovery",
+    label: `BPL2 恢复 · ${label || report.scenario} · 失效 y${report.error_start == null ? "?" : report.error_start}–${report.error_end == null ? "?" : report.error_end} · 恢复 ${report.recovered_at == null ? "无" : "y=" + report.recovered_at}`,
+    w: report.width,
+    h: report.height,
+    packed,
+    diffs: report.rows.map((row) => row.diff_vs_expected == null ? report.width : row.diff_vs_expected),
+    statuses: report.statuses,
+    corrRows: report.rows,
+    migrationOverlay: {
+      type: "recovery",
+      errorStart: report.error_start,
+      errorEnd: report.error_end,
+      recoveredAt: report.recovered_at,
+      anchorsAvailable: report.anchors_available || [],
+      anchorsRejected: report.anchors_rejected || [],
+    },
+  };
+  state.view = view;
+  state.viewKind = view.kind;
+  migrationLab.lastView = view;
+  $("viewLabel").textContent = view.label;
+  $("canvasPlaceholder").classList.add("hidden");
+  renderPlate();
+  renderChart();
+  renderRowDetail();
+}
+
+function showMigrationTab() {
+  const view = migrationLab.lastView;
+  if (!view) {
+    setMigStatus("请先运行一个迁移场景或迁移当前图版。", "");
+    $("migrationPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
+  }
+  state.view = view;
+  state.viewKind = view.kind;
+  $("viewLabel").textContent = view.label;
+  renderPlate();
+  renderChart();
+  renderRowDetail();
+}
+
+function drawMigrationOverlays(ctx, w, h) {
+  const view = state.view;
+  const overlay = view && view.migrationOverlay;
+  if (!overlay) return;
+
+  const rowLineWidth = Math.max(0.5, Math.min(1.5, w / 32));
+  const outline = (y0, y1, color) => {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = rowLineWidth;
+    ctx.strokeRect(0, y0, w, y1 - y0 + 1);
+    ctx.restore();
+  };
+  const band = (y, color, alpha) => {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.fillRect(0, y, w, 1);
+    ctx.restore();
+  };
+  const anchorMarker = (y, color) => {
+    const radius = Math.max(1.2, Math.min(4, h / 8));
+    const cx = w - Math.max(2, radius);
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(cx, y + 0.5, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = Math.max(0.25, radius / 4);
+    ctx.stroke();
+    ctx.restore();
+  };
+  const rejectedMarker = (y) => {
+    const r = Math.max(1, Math.min(3, h / 10));
+    ctx.save();
+    ctx.strokeStyle = "#d92d20";
+    ctx.lineWidth = Math.max(0.3, r / 3);
+    ctx.beginPath();
+    ctx.moveTo(1, y + 0.5 - r);
+    ctx.lineTo(1 + 2 * r, y + 0.5 + r);
+    ctx.moveTo(1, y + 0.5 + r);
+    ctx.lineTo(1 + 2 * r, y + 0.5 - r);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  if (overlay.type === "segment") {
+    for (let y = overlay.start; y <= overlay.end; y++) band(y, "#2b4ef6", 0.14);
+    outline(overlay.start, overlay.end, "#2b4ef6");
+    band(overlay.anchor, "#1f9d55", 0.28);
+    anchorMarker(overlay.anchor, "#1f9d55");
+    return;
+  }
+
+  if (overlay.type === "recovery") {
+    for (let y = 0; y < h; y++) {
+      const status = view.statuses ? view.statuses[y] : null;
+      if (status === "propagated") band(y, "#e68a00", 0.28);
+      else if (status === "recovered") band(y, "#1f9d55", 0.24);
+      else if (BAD_NO_RENDER.has(status) || status === "wrong_reference") band(y, "#d92d20", 0.22);
+      else if (GOOD_STATUSES.has(status)) band(y, "#1f9d55", 0.08);
+    }
+    if (overlay.errorStart != null && overlay.errorEnd != null) {
+      outline(overlay.errorStart, overlay.errorEnd, "#d92d20");
+    }
+    if (overlay.recoveredAt != null) {
+      outline(overlay.recoveredAt, overlay.recoveredAt, "#1f9d55");
+      anchorMarker(overlay.recoveredAt, "#1f9d55");
+    }
+    (overlay.anchorsAvailable || []).forEach((y) => {
+      if (y !== overlay.recoveredAt) band(y, "#1f9d55", 0.18);
+    });
+    (overlay.anchorsRejected || []).forEach((y) => rejectedMarker(y));
+    return;
+  }
+
+  if (overlay.type === "cross") {
+    band(overlay.row, "#d92d20", 0.28);
+    outline(overlay.row, overlay.row, "#d92d20");
+    rejectedMarker(overlay.row);
+    if (overlay.nextRestart != null) {
+      band(overlay.nextRestart, "#1f9d55", 0.28);
+      outline(overlay.nextRestart, overlay.nextRestart, "#1f9d55");
+      anchorMarker(overlay.nextRestart, "#1f9d55");
+    }
+  }
+}
+
+function renderMigrationSummary(data) {
+  const p = data.package;
+  const v = data.validation;
+  const segmentCount = data.segment_count ?? p.manifest.segment_count;
+  const metrics = [
+    ["容器", `${p.magic} v${p.version}`],
+    ["图版", `${p.width}×${p.height}`],
+    ["段数 / K", `${segmentCount} / ${p.manifest.anchor_interval}`],
+    ["BPL2 体积", `${data.migrated_size} B`],
+    ["LEG1 旧流", `${data.legacy_size} B`],
+    ["目录校验", v.ok ? "通过" : "失败"],
+    ["认证行", `${v.verified_row_count}`],
+    ["故障跨度", data.recovery ? `${data.recovery.span_rows} 行` : "未注入"],
+  ];
+  $("migSummary").innerHTML = `
+    <div class="mig-metrics">${metrics.map(([k, value]) => migMetric(k, value)).join("")}</div>
+    <div class="mig-legend">
+      <span><i class="mig-swatch red"></i>坏行/截断/错误引用</span>
+      <span><i class="mig-swatch orange"></i>EDGE 传播</span>
+      <span><i class="mig-swatch green"></i>有效/恢复锚</span>
+      <span><i class="mig-swatch blue"></i>所选段范围</span>
+    </div>`;
+}
+
+function renderMigrationValidation(validation) {
+  if (!validation) return;
+  const issues = validation.issues || [];
+  $("migValidation").innerHTML = `
+    <div class="${validation.ok ? "mig-ok-line" : "mig-bad-line"}">
+      密封目录 + LEG1/ROW1 双流传验：${validation.ok ? "全部通过" : "存在问题"}
+    </div>
+    <p class="hint">复核 manifest CRC 封印、两个流的 CRC16/SHA-256、逐行 payload/pixel CRC、row identity、段边界与 reference row lineage。</p>
+    ${issues.length ? `<ul class="mig-issue-list">${issues.map((i) => `<li>${escapeHtml(i.code)}：${escapeHtml(i.message)}</li>`).join("")}</ul>` : ""}`;
+}
+
+function migrationBadgeClass(status) {
+  if (GOOD_STATUSES.has(status)) return "b-ok";
+  if (WARN_STATUSES.has(status)) return "b-unverified";
+  return "b-bad";
+}
+
+function renderMigrationReport(report) {
+  const box = $("migReport");
+  if (!report) {
+    box.innerHTML = "";
+    return;
+  }
+  const metrics = [
+    ["错误范围", report.error_start == null ? "无" : `y${report.error_start}–${report.error_end}`],
+    ["传播跨度", `${report.span_rows} 行`],
+    ["恢复锚", report.recovered_at == null ? "无（流尾前未恢复）" : `y=${report.recovered_at}`],
+    ["确认完好行", `${report.confirmed_rows.length}`],
+    ["可用锚", (report.anchors_available || []).join(", ") || "—"],
+    ["拒绝/缺失锚", (report.anchors_rejected || []).join(", ") || "—"],
+  ];
+  const notes = (report.notes || []).map((n) => `<li>${escapeHtml(n)}</li>`).join("");
+  const issues = (report.issues || []).map((i) =>
+    `<li>${escapeHtml(i.code)}：${escapeHtml(i.message)}</li>`).join("");
+  const rows = report.rows.map((row) => `
+    <button type="button" class="corr-row mig-row" data-y="${row.y}">
+      <span>y=${row.y}${row.anchor ? " · 锚" : ""}</span>
+      <span><span class="badge ${migrationBadgeClass(row.status)}">${STATUS_LABEL[row.status] || row.status}</span></span>
+      <span style="text-align:right;color:${row.diff_vs_expected ? "#d92d20" : "#1f9d55"}">Δ${row.diff_vs_expected == null ? "—" : row.diff_vs_expected}</span>
+    </button>`).join("");
+  box.innerHTML = `
+    <div class="mig-metrics">${metrics.map(([k, value]) => migMetric(k, value)).join("")}</div>
+    ${notes ? `<ul class="mig-note-list">${notes}</ul>` : ""}
+    ${issues ? `<ul class="mig-issue-list">${issues}</ul>` : ""}
+    <div class="mig-row-list">${rows}</div>`;
+  box.querySelectorAll(".mig-row").forEach((el) => {
+    el.addEventListener("click", () => selectRow(Number(el.dataset.y)));
+  });
+}
+
+async function runCrossRef() {
+  setMigStatus("正在生成两块同载荷、异参考测试图并移植旧段…", "busy");
+  clearErrorBanner();
+  try {
+    const res = await fetch("/api/migration/cross-reference");
+    const data = await res.json();
+    if (!res.ok || data.ok === false) {
+      throw new Error((data.error && data.error.message) || `HTTP ${res.status}`);
+    }
+    migrationLab.cross = data.report;
+    migrationLab.crossFiles = {
+      source: data.source_bpl_b64,
+      target: data.target_bpl_b64,
+      transplanted: data.transplanted_bpl_b64,
+    };
+    renderCrossRef(data.report, migrationLab.crossFiles);
+    showCrossRefView(data.report);
+    activateMigrationTab();
+    scrollCanvasIntoView();
+    setMigStatus(
+      `移植诊断：${data.report.strict_error_type}，错误引用已定位 y=${data.report.row}；` +
+      `后续合法重启 y=${data.report.next_restart_y} 保持验证。`,
+      "ok",
+    );
+  } catch (err) {
+    showErrorBanner(err.message);
+    setMigStatus("跨参考移植实验失败：" + err.message, "err");
+  }
+}
+
+function renderCrossRef(report, files) {
+  const box = $("migCross");
+  const crcHex = (value) => value.toString(16).padStart(4, "0");
+  const metrics = [
+    ["错误引用", report.wrong_reference ? "是" : "否"],
+    ["严格校验异常", report.strict_error_type || "无"],
+    ["源块存储像素 CRC", `0x${crcHex(report.stored_pixel_crc16)}`],
+    ["目标参考解码 CRC", `0x${crcHex(report.decoded_pixel_crc16_under_target_ref)}`],
+    ["与源原行像素差", `${report.diff_vs_source_origin} px`],
+    ["与目标原行像素差", `${report.diff_vs_target_original} px`],
+    ["后续合法重启", `y=${report.next_restart_y}`],
+    ["后续验证行", (report.subsequent_verified_rows || []).join(", ") || "—"],
+  ];
+  box.innerHTML = `
+    <h3 style="font-size:14px;color:var(--brand-dark);margin:0 0 6px">旧段跨文件移植：相同 EDGE 载荷 <code>c0</code> / 不同参考代次</h3>
+    <div class="mig-cross-grid">${metrics.map(([k, v]) => migMetric(k, v)).join("")}</div>
+    <p class="hint">
+      源图 y0 为白行、y1 为全黑；目标图 y0 为黑行、y1 为全白。两行 y1 的 EDGE 载荷逐字节相同，
+      但参考行身份不同。把源 y1 物理块移植到目标文件后，载荷 CRC 仍有效，像素 CRC/严格解码会指出错误引用；
+      y=2 的 RLE 重启锚独立解码，不被前一段错误污染。
+    </p>
+    <div class="mig-cross-actions">
+      <button class="btn small" type="button" data-cross-download="source">下载白色参考源图</button>
+      <button class="btn small" type="button" data-cross-download="target">下载黑色参考目标图</button>
+      <button class="btn small" type="button" data-cross-download="transplanted">下载移植结果</button>
+      <button class="btn small primary" id="btnShowCrossView" type="button">在画布圈出错误引用</button>
+    </div>`;
+  box.querySelectorAll("[data-cross-download]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const kind = btn.dataset.crossDownload;
+      const b64 = files[kind];
+      if (!b64) return;
+      const bytes = b64ToBytes(b64);
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+      triggerDownload(url, `cross_ref_${kind}.bpl`);
+    });
+  });
+  $("btnShowCrossView").addEventListener("click", () => {
+    showCrossRefView(report);
+    activateMigrationTab();
+    scrollCanvasIntoView();
+  });
+}
+
+function showCrossRefView(report) {
+  state.selectedRow = null;
+  state.original = { w: report.width, h: report.height, packed: null };
+  const corrRows = report.statuses.map((status, y) => ({
+    y,
+    status,
+    has_render: true,
+    anchor: y === report.next_restart_y,
+    error: y === report.row
+      ? `相同载荷在目标参考代次下解码；存储像素 CRC=0x${report.stored_pixel_crc16.toString(16).padStart(4, "0")}，目标参考解码 CRC=0x${report.decoded_pixel_crc16_under_target_ref.toString(16).padStart(4, "0")}`
+      : (y === report.next_restart_y ? "合法 RLE 重启锚，独立校验通过，未受污染" : null),
+    diff_vs_expected: null,
+  }));
+  const view = {
+    kind: "migration_cross",
+    label: `跨参考移植 y=${report.row} · ${report.strict_error_type} · y=${report.next_restart_y} 合法重启保持`,
+    w: report.width,
+    h: report.height,
+    packed: b64ToBytes(report.render_packed_b64),
+    diffs: report.statuses.map((status) =>
+      status === "wrong_reference" ? report.diff_vs_source_origin : 0),
+    statuses: report.statuses,
+    corrRows,
+    migrationOverlay: {
+      type: "cross",
+      row: report.row,
+      nextRestart: report.next_restart_y,
+    },
+  };
+  state.view = view;
+  state.viewKind = view.kind;
+  migrationLab.lastView = view;
+  $("viewLabel").textContent = view.label;
+  $("canvasPlaceholder").classList.add("hidden");
+  renderPlate();
+  renderChart();
+  renderRowDetail();
+}
+
+function downloadMigrationPackage() {
+  if (!migrationLab.packageB64) return;
+  const bytes = b64ToBytes(migrationLab.packageB64);
+  const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+  triggerDownload(url, "migration-anchored.bpl2");
+}

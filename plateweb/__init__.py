@@ -18,6 +18,13 @@ from urllib.parse import parse_qs, urlparse
 from platecodec import samples
 from platecodec.analysis import analyze_plate
 from platecodec.bench import benchmark, render_text_report
+from platecodec.migration import (
+    MigrationError,
+    build_cross_reference_pair,
+    decode_segment,
+    load_migration_package,
+    migration_lab_analysis,
+)
 from platecodec.plate import Plate
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -55,6 +62,12 @@ def plate_from_source(src: dict) -> Plate:
             raise ValueError("packed_b64 is not valid base64") from exc
         return Plate.from_packed(width, height, packed)
     raise ValueError(f"unknown source kind {kind!r}")
+
+
+def _optional_int(value: object) -> int | None:
+    if value is None or value == "":
+        return None
+    return int(value)
 
 
 class PlateHandler(BaseHTTPRequestHandler):
@@ -147,6 +160,17 @@ class PlateHandler(BaseHTTPRequestHandler):
                         "text": render_text_report(report),
                     }
                 )
+            elif path == "/api/migration/cross-reference":
+                source_bpl, target_bpl, transplanted_bpl, report = (
+                    build_cross_reference_pair()
+                )
+                self._send_json({
+                    "ok": True,
+                    "source_bpl_b64": base64.b64encode(source_bpl).decode("ascii"),
+                    "target_bpl_b64": base64.b64encode(target_bpl).decode("ascii"),
+                    "transplanted_bpl_b64": base64.b64encode(transplanted_bpl).decode("ascii"),
+                    "report": report.to_dict(),
+                })
             elif path in ("/SPEC.md", "/spec"):
                 if SPEC_PATH.is_file():
                     self._send_bytes(SPEC_PATH.read_bytes(), "text/markdown; charset=utf-8")
@@ -161,24 +185,76 @@ class PlateHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
-        if parsed.path != "/api/analyze":
-            self._send_json({"ok": False, "error": {"message": "not found"}}, 404)
-            return
+        path = parsed.path
         try:
             length = int(self.headers.get("Content-Length", "0"))
             if length <= 0 or length > 64 * 1024 * 1024:
                 raise ValueError("request body empty or too large")
             raw = self.rfile.read(length)
             req = json.loads(raw.decode("utf-8"))
-            plate = plate_from_source(req.get("source") or {})
-            mode = req.get("mode", "auto")
-            interval = int(req.get("interval", 8))
-            corruption = req.get("corruption")
-            result = analyze_plate(plate, mode=mode, interval=interval, corruption=corruption)
-            result["ok"] = True
-            result["source_label"] = req.get("source_label", "")
-            self._send_json(result)
-        except (ValueError, KeyError, json.JSONDecodeError, base64.binascii.Error) as exc:
+
+            if path == "/api/analyze":
+                plate = plate_from_source(req.get("source") or {})
+                mode = req.get("mode", "auto")
+                interval = int(req.get("interval", 8))
+                corruption = req.get("corruption")
+                result = analyze_plate(plate, mode=mode, interval=interval, corruption=corruption)
+                result["ok"] = True
+                result["source_label"] = req.get("source_label", "")
+                self._send_json(result)
+                return
+
+            if path == "/api/migrate":
+                plate = plate_from_source(req.get("source") or {})
+                interval = int(req.get("interval", 8))
+                strategy = str(req.get("strategy", "edge_restart"))
+                recovery = req.get("recovery")
+                if recovery is not None and not isinstance(recovery, dict):
+                    raise ValueError("recovery must be an object")
+                result = migration_lab_analysis(
+                    plate,
+                    interval=interval,
+                    strategy=strategy,
+                    recovery=recovery,
+                )
+                result["ok"] = True
+                result["source_label"] = req.get("source_label", "")
+                self._send_json(result)
+                return
+
+            if path == "/api/migration/segment":
+                package_b64 = req.get("package_b64")
+                if not isinstance(package_b64, str) or not package_b64:
+                    raise ValueError("package_b64 is required")
+                package = load_migration_package(base64.b64decode(package_b64, validate=True))
+                segment = decode_segment(
+                    package,
+                    segment_id=_optional_int(req.get("segment_id")),
+                    anchor_y=_optional_int(req.get("anchor_y")),
+                    stop_y=_optional_int(req.get("stop_y")),
+                    verify_identity=bool(req.get("verify_identity", True)),
+                )
+                self._send_json({
+                    "ok": True,
+                    "segment": segment.to_dict(),
+                    "package": {
+                        "width": package.width,
+                        "height": package.height,
+                        "interval": int(package.manifest["anchor_interval"]),
+                        "segment_count": int(package.manifest["segment_count"]),
+                        "segments": package.manifest["segments"],
+                    },
+                })
+                return
+
+            self._send_json({"ok": False, "error": {"message": f"unknown path {path}"}}, 404)
+        except (
+            ValueError,
+            KeyError,
+            json.JSONDecodeError,
+            base64.binascii.Error,
+            MigrationError,
+        ) as exc:
             self._error(exc, 400)
         except Exception as exc:  # noqa: BLE001
             self._error(exc, 500)
