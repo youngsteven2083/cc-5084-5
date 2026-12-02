@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BPL1 二值图版压缩对照窗口</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">BPL1</span>
+    <div>
+      <h1>二值图版压缩对照窗口</h1>
+      <p class="subtitle">行内游程 + 前一参考行边缘变化编码 · 分段读取 · 损坏参考恢复实验</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button id="btnBench" class="btn ghost" type="button">运行全内容基准</button>
+    <a class="btn ghost" href="/SPEC.md" target="_blank" rel="noopener">格式约定 SPEC.md</a>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ===================== 左侧：控制 ===================== -->
+  <section class="panel controls" aria-label="压缩控制">
+    <h2>1 · 图版来源</h2>
+    <div id="sampleList" class="sample-list"></div>
+    <div class="row-inline seed-row" id="seedRow">
+      <label for="seedInput">随机种子</label>
+      <input id="seedInput" type="number" value="7" min="0" max="99999">
+      <button id="btnReseed" class="btn small" type="button">换种子预览</button>
+    </div>
+
+    <h2>或载入自制/扫描图</h2>
+    <input id="fileInput" type="file" accept="image/*" class="file-input">
+    <div class="row-inline">
+      <label for="thresholdInput">二值化阈值</label>
+      <input id="thresholdInput" type="range" min="0" max="255" value="128">
+      <span id="thresholdVal" class="mono">128</span>
+    </div>
+    <label class="check"><input id="invertInput" type="checkbox"> 反相（黑/白互换）</label>
+    <p id="uploadInfo" class="hint">支持浏览器可解码的 PNG/JPEG/WebP/BMP；在浏览器内阈值化为 1-bit 后交给 BPL1 内核。</p>
+
+    <h2>2 · 参考模式</h2>
+    <label class="field">
+      <span>编码策略（参考方式）</span>
+      <select id="modeSelect">
+        <option value="auto">auto · 逐行择短（RLE/边缘/原始）</option>
+        <option value="rle">rle · 全程行内游程（每行独立重启）</option>
+        <option value="edge">edge · 行间边缘预测（仅首行重置）</option>
+        <option value="edge_restart" selected>edge_restart · 边缘预测 + 周期重启隔离</option>
+        <option value="raw">raw · 原始位图（对照基线）</option>
+      </select>
+    </label>
+    <label class="field" id="intervalField">
+      <span>重启间隔 K（行）</span>
+      <select id="intervalSelect">
+        <option value="2">2</option>
+        <option value="4">4</option>
+        <option value="8" selected>8</option>
+        <option value="16">16</option>
+        <option value="32">32</option>
+      </select>
+    </label>
+
+    <h2>3 · 损坏参考行实验</h2>
+    <label class="check"><input id="corruptEnable" type="checkbox"> 注入损坏并比较恢复策略</label>
+    <div class="corrupt-grid">
+      <label class="field">
+        <span>损坏行 y</span>
+        <input id="faultRow" type="number" min="0" value="120">
+      </label>
+      <label class="field">
+        <span>故障类型</span>
+        <select id="faultKind">
+          <option value="bitflip">位翻转（保帧长）</option>
+          <option value="truncate">流截断</option>
+          <option value="drop">字节丢失（失步）</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>翻转位数</span>
+        <input id="faultBits" type="number" min="1" max="32" value="1">
+      </label>
+      <label class="field">
+        <span>随机种子</span>
+        <input id="faultSeed" type="number" value="42">
+      </label>
+    </div>
+    <label class="field">
+      <span>解码器恢复方式</span>
+      <select id="policySelect">
+        <option value="isolate">isolate · 重启行隔离（失效范围≤K）</option>
+        <option value="delay">delay · 冻结参考延迟恢复 + 逐行像素校验</option>
+      </select>
+    </label>
+
+    <div class="action-stack">
+      <button id="btnRun" class="btn primary" type="button">编码 · 解码 · 逐行比对</button>
+      <div class="row-inline two">
+        <button id="btnDownloadBpl" class="btn" type="button" disabled>下载 .bpl 码流</button>
+        <button id="btnDownloadPng" class="btn" type="button" disabled>导出当前 PNG</button>
+      </div>
+    </div>
+    <div id="runStatus" class="run-status" role="status"></div>
+  </section>
+
+  <!-- ===================== 中间：图版结果区 ===================== -->
+  <section class="panel stage" aria-label="图版与逐行差异">
+    <div class="stage-toolbar">
+      <div class="view-tabs" role="tablist">
+        <button class="tab active" data-view="decoded" type="button">解码图版</button>
+        <button class="tab" data-view="original" type="button">原始图版</button>
+        <button class="tab" data-view="corrupt" type="button" id="tabCorrupt" hidden>损坏恢复图版</button>
+      </div>
+      <label class="check compact"><input id="diffToggle" type="checkbox" checked> 差异着色（红=不一致）</label>
+      <span id="viewLabel" class="view-label mono"></span>
+    </div>
+
+    <div class="canvas-scroll" id="canvasScroll">
+      <div class="canvas-frame" id="canvasFrame">
+        <canvas id="plateCanvas" width="320" height="240"></canvas>
+        <div id="errorBanner" class="error-banner" hidden></div>
+        <div id="canvasPlaceholder" class="canvas-placeholder">选择图版后点击「编码 · 解码 · 逐行比对」</div>
+      </div>
+    </div>
+
+    <div class="row-detail" id="rowDetail">
+      <div class="row-detail-head">
+        <strong id="rdTitle">逐行定位</strong>
+        <span id="rdSummary" class="hint">点击下方差异图或图版中的某一行，查看该行编码与差异位置。</span>
+      </div>
+      <div id="rdBody" class="rd-body"></div>
+    </div>
+
+    <div class="chart-block">
+      <div class="chart-head">
+        <strong>逐行差异定位</strong>
+        <span class="hint" id="chartHint">纵轴：与原始图版不一致的像素数；点击柱条定位行</span>
+      </div>
+      <canvas id="rowChart" width="900" height="150"></canvas>
+    </div>
+  </section>
+
+  <!-- ===================== 右侧：统计与对照 ===================== -->
+  <aside class="panel side" aria-label="码长统计与策略对照">
+    <h2>码长与开销</h2>
+    <div id="statsGrid" class="stats-grid">
+      <div class="stat"><span class="stat-k">状态</span><span class="stat-v" id="stStatus">待运行</span></div>
+      <div class="stat"><span class="stat-k">码流字节</span><span class="stat-v mono" id="stSize">—</span></div>
+      <div class="stat"><span class="stat-k">原始位图</span><span class="stat-v mono" id="stRaw">—</span></div>
+      <div class="stat"><span class="stat-k">压缩率</span><span class="stat-v mono" id="stRatio">—</span></div>
+      <div class="stat"><span class="stat-k">每像素比特</span><span class="stat-v mono" id="stBpp">—</span></div>
+      <div class="stat"><span class="stat-k">帧头+行成帧</span><span class="stat-v mono" id="stFrame">—</span></div>
+      <div class="stat"><span class="stat-k">载荷字节</span><span class="stat-v mono" id="stPayload">—</span></div>
+      <div class="stat"><span class="stat-k">编/解码耗时</span><span class="stat-v mono" id="stTime">—</span></div>
+    </div>
+    <div id="modeChips" class="chips"></div>
+
+    <h2>参考模式对照（当前图版）</h2>
+    <div id="compareTable" class="compare-table"></div>
+    <p class="hint">点击任意策略行，结果区切换为该策略的解码图版与逐行差异；所有策略均做严格还原校验。</p>
+
+    <h2>损坏恢复计量</h2>
+    <div id="corrStats" class="corr-stats">
+      <p class="hint">启用左侧「损坏参考行实验」后，这里给出失效范围、坏行数与额外码长。</p>
+    </div>
+    <div id="corrRows" class="corr-rows"></div>
+
+    <details class="spec-details">
+      <summary>格式约定要点（BPL1）</summary>
+      <ul>
+        <li>像素约定：<code>1=黑墨</code>，<code>0=白纸</code>，MSB 先打包。</li>
+        <li>帧头 <code>BPL1</code> + 宽高(u16) + 重启间隔 + 帧头 CRC16。</li>
+        <li>每行独立块：同步字 <code>52 42</code> + 标志/载荷长度 + 载荷 CRC16 + 像素 CRC16。</li>
+        <li>RLE：起始色 1 bit + Elias-gamma 游程长度，累计到行宽即行结束，越界立即拒绝。</li>
+        <li>EDGE：起始色异或参考行首色 + 边缘数 + 对齐边缘位置的 zig-zag 差分。</li>
+        <li>首行必为 RLE 重启行；<code>RESTART</code> 行重置参考链；分段输入保留未决状态。</li>
+      </ul>
+      <a href="/SPEC.md" target="_blank" rel="noopener">阅读完整格式约定与恢复语义 →</a>
+    </details>
+  </aside>
+</main>
+
+<!-- 基准报告弹层 -->
+<div id="benchModal" class="modal-backdrop" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <h2>全内容 × 参考策略基准</h2>
+      <div>
+        <button id="btnBenchRefresh" class="btn small" type="button">重新运行</button>
+        <button id="btnBenchClose" class="btn small" type="button">关闭</button>
+      </div>
+    </div>
+    <div id="benchBody" class="modal-body"><p class="hint">正在运行基准（约数秒）…</p></div>
+  </div>
+</div>
+
+<footer class="footer">
+  <span>BPL1 自研格式 · 纯 Python 标准库内核 · 界面由同一编解码内核驱动</span>
+  <span>启动：<code>python3 -m plateweb</code>（或 <code>bash scripts/run_ui.sh</code>）</span>
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

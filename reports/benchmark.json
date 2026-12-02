@@ -1,0 +1,1033 @@
+{
+  "format": "BPL1",
+  "interval_default": 8,
+  "content": [
+    {
+      "id": "lineart",
+      "name": "自制线稿",
+      "width": 320,
+      "height": 240,
+      "modes": {
+        "auto": {
+          "size_bytes": 4120,
+          "payload_bytes": 1704,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 0.4292,
+          "bpp": 0.4292,
+          "row_mode_counts": {
+            "rle": 66,
+            "edge": 174,
+            "raw": 0
+          },
+          "restart_rows": 66,
+          "encode_ms": 15.777,
+          "decode_ms": 7.727
+        },
+        "rle": {
+          "size_bytes": 5213,
+          "payload_bytes": 2797,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 0.543,
+          "bpp": 0.543,
+          "row_mode_counts": {
+            "rle": 240,
+            "edge": 0,
+            "raw": 0
+          },
+          "restart_rows": 240,
+          "encode_ms": 14.619,
+          "decode_ms": 7.11
+        },
+        "edge": {
+          "size_bytes": 4653,
+          "payload_bytes": 2237,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 0.4847,
+          "bpp": 0.4847,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 239,
+            "raw": 0
+          },
+          "restart_rows": 1,
+          "encode_ms": 14.686,
+          "decode_ms": 9.099
+        },
+        "edge_restart": {
+          "size_bytes": 4683,
+          "payload_bytes": 2267,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 0.4878,
+          "bpp": 0.4878,
+          "row_mode_counts": {
+            "rle": 30,
+            "edge": 210,
+            "raw": 0
+          },
+          "restart_rows": 30,
+          "encode_ms": 14.754,
+          "decode_ms": 7.644
+        },
+        "raw": {
+          "size_bytes": 11979,
+          "payload_bytes": 9563,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 1.2478,
+          "bpp": 1.2478,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 0,
+            "raw": 239
+          },
+          "restart_rows": 240,
+          "encode_ms": 16.046,
+          "decode_ms": 17.709
+        }
+      }
+    },
+    {
+      "id": "scanned",
+      "name": "扫描形状",
+      "width": 320,
+      "height": 240,
+      "modes": {
+        "auto": {
+          "size_bytes": 4981,
+          "payload_bytes": 2565,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 0.5189,
+          "bpp": 0.5189,
+          "row_mode_counts": {
+            "rle": 216,
+            "edge": 24,
+            "raw": 0
+          },
+          "restart_rows": 216,
+          "encode_ms": 15.786,
+          "decode_ms": 6.798
+        },
+        "rle": {
+          "size_bytes": 5034,
+          "payload_bytes": 2618,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 0.5244,
+          "bpp": 0.5244,
+          "row_mode_counts": {
+            "rle": 240,
+            "edge": 0,
+            "raw": 0
+          },
+          "restart_rows": 240,
+          "encode_ms": 15.934,
+          "decode_ms": 6.749
+        },
+        "edge": {
+          "size_bytes": 6590,
+          "payload_bytes": 4174,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 0.6865,
+          "bpp": 0.6865,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 239,
+            "raw": 0
+          },
+          "restart_rows": 1,
+          "encode_ms": 18.443,
+          "decode_ms": 10.739
+        },
+        "edge_restart": {
+          "size_bytes": 6403,
+          "payload_bytes": 3987,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 0.667,
+          "bpp": 0.667,
+          "row_mode_counts": {
+            "rle": 30,
+            "edge": 210,
+            "raw": 0
+          },
+          "restart_rows": 30,
+          "encode_ms": 15.401,
+          "decode_ms": 10.854
+        },
+        "raw": {
+          "size_bytes": 11982,
+          "payload_bytes": 9566,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 1.2481,
+          "bpp": 1.2481,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 0,
+            "raw": 239
+          },
+          "restart_rows": 240,
+          "encode_ms": 17.002,
+          "decode_ms": 18.136
+        }
+      }
+    },
+    {
+      "id": "random",
+      "name": "随机二值图",
+      "width": 320,
+      "height": 240,
+      "modes": {
+        "auto": {
+          "size_bytes": 12022,
+          "payload_bytes": 9606,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 1.2523,
+          "bpp": 1.2523,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 0,
+            "raw": 239
+          },
+          "restart_rows": 240,
+          "encode_ms": 60.268,
+          "decode_ms": 19.597
+        },
+        "rle": {
+          "size_bytes": 13424,
+          "payload_bytes": 11008,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 1.3983,
+          "bpp": 1.3983,
+          "row_mode_counts": {
+            "rle": 240,
+            "edge": 0,
+            "raw": 0
+          },
+          "restart_rows": 240,
+          "encode_ms": 57.647,
+          "decode_ms": 29.271
+        },
+        "edge": {
+          "size_bytes": 42573,
+          "payload_bytes": 40157,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 4.4347,
+          "bpp": 4.4347,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 239,
+            "raw": 0
+          },
+          "restart_rows": 1,
+          "encode_ms": 58.116,
+          "decode_ms": 75.484
+        },
+        "edge_restart": {
+          "size_bytes": 39055,
+          "payload_bytes": 36639,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 4.0682,
+          "bpp": 4.0682,
+          "row_mode_counts": {
+            "rle": 30,
+            "edge": 210,
+            "raw": 0
+          },
+          "restart_rows": 30,
+          "encode_ms": 71.114,
+          "decode_ms": 143.742
+        },
+        "raw": {
+          "size_bytes": 12022,
+          "payload_bytes": 9606,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 1.2523,
+          "bpp": 1.2523,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 0,
+            "raw": 239
+          },
+          "restart_rows": 240,
+          "encode_ms": 57.507,
+          "decode_ms": 19.624
+        }
+      }
+    },
+    {
+      "id": "random_sparse",
+      "name": "稀疏随机墨点",
+      "width": 320,
+      "height": 240,
+      "modes": {
+        "auto": {
+          "size_bytes": 7857,
+          "payload_bytes": 5441,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 0.8184,
+          "bpp": 0.8184,
+          "row_mode_counts": {
+            "rle": 240,
+            "edge": 0,
+            "raw": 0
+          },
+          "restart_rows": 240,
+          "encode_ms": 25.757,
+          "decode_ms": 12.096
+        },
+        "rle": {
+          "size_bytes": 7857,
+          "payload_bytes": 5441,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 0.8184,
+          "bpp": 0.8184,
+          "row_mode_counts": {
+            "rle": 240,
+            "edge": 0,
+            "raw": 0
+          },
+          "restart_rows": 240,
+          "encode_ms": 25.683,
+          "decode_ms": 12.025
+        },
+        "edge": {
+          "size_bytes": 17573,
+          "payload_bytes": 15157,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 1.8305,
+          "bpp": 1.8305,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 239,
+            "raw": 0
+          },
+          "restart_rows": 1,
+          "encode_ms": 25.647,
+          "decode_ms": 27.051
+        },
+        "edge_restart": {
+          "size_bytes": 16347,
+          "payload_bytes": 13931,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 1.7028,
+          "bpp": 1.7028,
+          "row_mode_counts": {
+            "rle": 30,
+            "edge": 210,
+            "raw": 0
+          },
+          "restart_rows": 30,
+          "encode_ms": 25.354,
+          "decode_ms": 25.229
+        },
+        "raw": {
+          "size_bytes": 11998,
+          "payload_bytes": 9582,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 1.2498,
+          "bpp": 1.2498,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 0,
+            "raw": 239
+          },
+          "restart_rows": 240,
+          "encode_ms": 24.851,
+          "decode_ms": 16.753
+        }
+      }
+    },
+    {
+      "id": "checker",
+      "name": "棋盘格",
+      "width": 320,
+      "height": 240,
+      "modes": {
+        "auto": {
+          "size_bytes": 12017,
+          "payload_bytes": 9601,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 1.2518,
+          "bpp": 1.2518,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 0,
+            "raw": 239
+          },
+          "restart_rows": 240,
+          "encode_ms": 56.095,
+          "decode_ms": 18.588
+        },
+        "rle": {
+          "size_bytes": 12256,
+          "payload_bytes": 9840,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 1.2767,
+          "bpp": 1.2767,
+          "row_mode_counts": {
+            "rle": 240,
+            "edge": 0,
+            "raw": 0
+          },
+          "restart_rows": 240,
+          "encode_ms": 55.588,
+          "decode_ms": 30.99
+        },
+        "edge": {
+          "size_bytes": 12734,
+          "payload_bytes": 10318,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 1.3265,
+          "bpp": 1.3265,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 239,
+            "raw": 0
+          },
+          "restart_rows": 1,
+          "encode_ms": 55.466,
+          "decode_ms": 40.561
+        },
+        "edge_restart": {
+          "size_bytes": 12676,
+          "payload_bytes": 10260,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 1.3204,
+          "bpp": 1.3204,
+          "row_mode_counts": {
+            "rle": 30,
+            "edge": 210,
+            "raw": 0
+          },
+          "restart_rows": 30,
+          "encode_ms": 93.524,
+          "decode_ms": 41.438
+        },
+        "raw": {
+          "size_bytes": 12017,
+          "payload_bytes": 9601,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 1.2518,
+          "bpp": 1.2518,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 0,
+            "raw": 239
+          },
+          "restart_rows": 240,
+          "encode_ms": 55.769,
+          "decode_ms": 18.662
+        }
+      }
+    },
+    {
+      "id": "alternating",
+      "name": "极短交替游程",
+      "width": 320,
+      "height": 240,
+      "modes": {
+        "auto": {
+          "size_bytes": 12017,
+          "payload_bytes": 9601,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 1.2518,
+          "bpp": 1.2518,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 0,
+            "raw": 239
+          },
+          "restart_rows": 240,
+          "encode_ms": 55.742,
+          "decode_ms": 18.962
+        },
+        "rle": {
+          "size_bytes": 12256,
+          "payload_bytes": 9840,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 1.2767,
+          "bpp": 1.2767,
+          "row_mode_counts": {
+            "rle": 240,
+            "edge": 0,
+            "raw": 0
+          },
+          "restart_rows": 240,
+          "encode_ms": 55.629,
+          "decode_ms": 31.066
+        },
+        "edge": {
+          "size_bytes": 12734,
+          "payload_bytes": 10318,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 1.3265,
+          "bpp": 1.3265,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 239,
+            "raw": 0
+          },
+          "restart_rows": 1,
+          "encode_ms": 55.645,
+          "decode_ms": 40.607
+        },
+        "edge_restart": {
+          "size_bytes": 12676,
+          "payload_bytes": 10260,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 1.3204,
+          "bpp": 1.3204,
+          "row_mode_counts": {
+            "rle": 30,
+            "edge": 210,
+            "raw": 0
+          },
+          "restart_rows": 30,
+          "encode_ms": 55.439,
+          "decode_ms": 39.297
+        },
+        "raw": {
+          "size_bytes": 12017,
+          "payload_bytes": 9601,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 1.2518,
+          "bpp": 1.2518,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 0,
+            "raw": 239
+          },
+          "restart_rows": 240,
+          "encode_ms": 55.32,
+          "decode_ms": 18.584
+        }
+      }
+    },
+    {
+      "id": "white",
+      "name": "全白图版",
+      "width": 320,
+      "height": 240,
+      "modes": {
+        "auto": {
+          "size_bytes": 2658,
+          "payload_bytes": 242,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 0.2769,
+          "bpp": 0.2769,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 239,
+            "raw": 0
+          },
+          "restart_rows": 1,
+          "encode_ms": 8.509,
+          "decode_ms": 3.016
+        },
+        "rle": {
+          "size_bytes": 3136,
+          "payload_bytes": 720,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 0.3267,
+          "bpp": 0.3267,
+          "row_mode_counts": {
+            "rle": 240,
+            "edge": 0,
+            "raw": 0
+          },
+          "restart_rows": 240,
+          "encode_ms": 8.307,
+          "decode_ms": 2.163
+        },
+        "edge": {
+          "size_bytes": 2658,
+          "payload_bytes": 242,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 0.2769,
+          "bpp": 0.2769,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 239,
+            "raw": 0
+          },
+          "restart_rows": 1,
+          "encode_ms": 8.332,
+          "decode_ms": 2.999
+        },
+        "edge_restart": {
+          "size_bytes": 2716,
+          "payload_bytes": 300,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 0.2829,
+          "bpp": 0.2829,
+          "row_mode_counts": {
+            "rle": 30,
+            "edge": 210,
+            "raw": 0
+          },
+          "restart_rows": 30,
+          "encode_ms": 8.295,
+          "decode_ms": 2.902
+        },
+        "raw": {
+          "size_bytes": 11979,
+          "payload_bytes": 9563,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 1.2478,
+          "bpp": 1.2478,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 0,
+            "raw": 239
+          },
+          "restart_rows": 240,
+          "encode_ms": 8.263,
+          "decode_ms": 15.776
+        }
+      }
+    },
+    {
+      "id": "black",
+      "name": "全黑图版",
+      "width": 320,
+      "height": 240,
+      "modes": {
+        "auto": {
+          "size_bytes": 2658,
+          "payload_bytes": 242,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 0.2769,
+          "bpp": 0.2769,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 239,
+            "raw": 0
+          },
+          "restart_rows": 1,
+          "encode_ms": 13.616,
+          "decode_ms": 6.296
+        },
+        "rle": {
+          "size_bytes": 3136,
+          "payload_bytes": 720,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 0.3267,
+          "bpp": 0.3267,
+          "row_mode_counts": {
+            "rle": 240,
+            "edge": 0,
+            "raw": 0
+          },
+          "restart_rows": 240,
+          "encode_ms": 13.442,
+          "decode_ms": 5.392
+        },
+        "edge": {
+          "size_bytes": 2658,
+          "payload_bytes": 242,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 0.2769,
+          "bpp": 0.2769,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 239,
+            "raw": 0
+          },
+          "restart_rows": 1,
+          "encode_ms": 13.471,
+          "decode_ms": 6.267
+        },
+        "edge_restart": {
+          "size_bytes": 2716,
+          "payload_bytes": 300,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 0.2829,
+          "bpp": 0.2829,
+          "row_mode_counts": {
+            "rle": 30,
+            "edge": 210,
+            "raw": 0
+          },
+          "restart_rows": 30,
+          "encode_ms": 13.442,
+          "decode_ms": 6.154
+        },
+        "raw": {
+          "size_bytes": 11979,
+          "payload_bytes": 9563,
+          "framing_bytes": 2416,
+          "ratio_vs_raw": 1.2478,
+          "bpp": 1.2478,
+          "row_mode_counts": {
+            "rle": 1,
+            "edge": 0,
+            "raw": 239
+          },
+          "restart_rows": 240,
+          "encode_ms": 13.57,
+          "decode_ms": 19.835
+        }
+      }
+    }
+  ],
+  "corruption_matrix": [
+    {
+      "content": "lineart",
+      "fault_row": 120,
+      "fault_kind": "bitflip",
+      "strategy": "edge",
+      "interval": 0,
+      "policy": "isolate",
+      "stream_size": 4653,
+      "failure_start": 120,
+      "failure_end": 239,
+      "span_rows": 120,
+      "bad_rows": 120,
+      "recovered_at": null,
+      "affected_code_bytes": 2445,
+      "lost_block_bytes": 2445,
+      "unverified_block_bytes": 0,
+      "restart_overhead_bytes": 0
+    },
+    {
+      "content": "lineart",
+      "fault_row": 120,
+      "fault_kind": "bitflip",
+      "strategy": "edge",
+      "interval": 0,
+      "policy": "delay",
+      "stream_size": 4653,
+      "failure_start": 120,
+      "failure_end": 234,
+      "span_rows": 115,
+      "bad_rows": 115,
+      "recovered_at": 235,
+      "affected_code_bytes": 2388,
+      "lost_block_bytes": 1620,
+      "unverified_block_bytes": 768,
+      "restart_overhead_bytes": 0
+    },
+    {
+      "content": "lineart",
+      "fault_row": 120,
+      "fault_kind": "bitflip",
+      "strategy": "edge_restart",
+      "interval": 8,
+      "policy": "isolate",
+      "stream_size": 4683,
+      "failure_start": 120,
+      "failure_end": 127,
+      "span_rows": 8,
+      "bad_rows": 8,
+      "recovered_at": 128,
+      "affected_code_bytes": 128,
+      "lost_block_bytes": 128,
+      "unverified_block_bytes": 0,
+      "restart_overhead_bytes": 113
+    },
+    {
+      "content": "lineart",
+      "fault_row": 120,
+      "fault_kind": "bitflip",
+      "strategy": "edge_restart",
+      "interval": 8,
+      "policy": "delay",
+      "stream_size": 4683,
+      "failure_start": 120,
+      "failure_end": 127,
+      "span_rows": 8,
+      "bad_rows": 8,
+      "recovered_at": 128,
+      "affected_code_bytes": 128,
+      "lost_block_bytes": 50,
+      "unverified_block_bytes": 78,
+      "restart_overhead_bytes": 113
+    },
+    {
+      "content": "scanned",
+      "fault_row": 120,
+      "fault_kind": "bitflip",
+      "strategy": "edge",
+      "interval": 0,
+      "policy": "isolate",
+      "stream_size": 6590,
+      "failure_start": 120,
+      "failure_end": 239,
+      "span_rows": 120,
+      "bad_rows": 120,
+      "recovered_at": null,
+      "affected_code_bytes": 3235,
+      "lost_block_bytes": 3235,
+      "unverified_block_bytes": 0,
+      "restart_overhead_bytes": 0
+    },
+    {
+      "content": "scanned",
+      "fault_row": 120,
+      "fault_kind": "bitflip",
+      "strategy": "edge",
+      "interval": 0,
+      "policy": "delay",
+      "stream_size": 6590,
+      "failure_start": 120,
+      "failure_end": 239,
+      "span_rows": 120,
+      "bad_rows": 120,
+      "recovered_at": null,
+      "affected_code_bytes": 3235,
+      "lost_block_bytes": 3099,
+      "unverified_block_bytes": 136,
+      "restart_overhead_bytes": 0
+    },
+    {
+      "content": "scanned",
+      "fault_row": 120,
+      "fault_kind": "bitflip",
+      "strategy": "edge_restart",
+      "interval": 8,
+      "policy": "isolate",
+      "stream_size": 6403,
+      "failure_start": 120,
+      "failure_end": 127,
+      "span_rows": 8,
+      "bad_rows": 8,
+      "recovered_at": 128,
+      "affected_code_bytes": 209,
+      "lost_block_bytes": 209,
+      "unverified_block_bytes": 0,
+      "restart_overhead_bytes": 8
+    },
+    {
+      "content": "scanned",
+      "fault_row": 120,
+      "fault_kind": "bitflip",
+      "strategy": "edge_restart",
+      "interval": 8,
+      "policy": "delay",
+      "stream_size": 6403,
+      "failure_start": 120,
+      "failure_end": 127,
+      "span_rows": 8,
+      "bad_rows": 8,
+      "recovered_at": 128,
+      "affected_code_bytes": 209,
+      "lost_block_bytes": 209,
+      "unverified_block_bytes": 0,
+      "restart_overhead_bytes": 8
+    },
+    {
+      "content": "random",
+      "fault_row": 120,
+      "fault_kind": "bitflip",
+      "strategy": "edge",
+      "interval": 0,
+      "policy": "isolate",
+      "stream_size": 42573,
+      "failure_start": 120,
+      "failure_end": 239,
+      "span_rows": 120,
+      "bad_rows": 120,
+      "recovered_at": null,
+      "affected_code_bytes": 21195,
+      "lost_block_bytes": 21195,
+      "unverified_block_bytes": 0,
+      "restart_overhead_bytes": 0
+    },
+    {
+      "content": "random",
+      "fault_row": 120,
+      "fault_kind": "bitflip",
+      "strategy": "edge",
+      "interval": 0,
+      "policy": "delay",
+      "stream_size": 42573,
+      "failure_start": 120,
+      "failure_end": 239,
+      "span_rows": 120,
+      "bad_rows": 120,
+      "recovered_at": null,
+      "affected_code_bytes": 21195,
+      "lost_block_bytes": 21195,
+      "unverified_block_bytes": 0,
+      "restart_overhead_bytes": 0
+    },
+    {
+      "content": "random",
+      "fault_row": 120,
+      "fault_kind": "bitflip",
+      "strategy": "edge_restart",
+      "interval": 8,
+      "policy": "isolate",
+      "stream_size": 39055,
+      "failure_start": 120,
+      "failure_end": 127,
+      "span_rows": 8,
+      "bad_rows": 8,
+      "recovered_at": 128,
+      "affected_code_bytes": 1344,
+      "lost_block_bytes": 1344,
+      "unverified_block_bytes": 0,
+      "restart_overhead_bytes": 0
+    },
+    {
+      "content": "random",
+      "fault_row": 120,
+      "fault_kind": "bitflip",
+      "strategy": "edge_restart",
+      "interval": 8,
+      "policy": "delay",
+      "stream_size": 39055,
+      "failure_start": 120,
+      "failure_end": 127,
+      "span_rows": 8,
+      "bad_rows": 8,
+      "recovered_at": 128,
+      "affected_code_bytes": 1344,
+      "lost_block_bytes": 1344,
+      "unverified_block_bytes": 0,
+      "restart_overhead_bytes": 0
+    },
+    {
+      "content": "alternating",
+      "fault_row": 120,
+      "fault_kind": "bitflip",
+      "strategy": "edge",
+      "interval": 0,
+      "policy": "isolate",
+      "stream_size": 12734,
+      "failure_start": 120,
+      "failure_end": 239,
+      "span_rows": 120,
+      "bad_rows": 120,
+      "recovered_at": null,
+      "affected_code_bytes": 6360,
+      "lost_block_bytes": 6360,
+      "unverified_block_bytes": 0,
+      "restart_overhead_bytes": 0
+    },
+    {
+      "content": "alternating",
+      "fault_row": 120,
+      "fault_kind": "bitflip",
+      "strategy": "edge",
+      "interval": 0,
+      "policy": "delay",
+      "stream_size": 12734,
+      "failure_start": 120,
+      "failure_end": 120,
+      "span_rows": 1,
+      "bad_rows": 1,
+      "recovered_at": 121,
+      "affected_code_bytes": 53,
+      "lost_block_bytes": 53,
+      "unverified_block_bytes": 0,
+      "restart_overhead_bytes": 0
+    },
+    {
+      "content": "alternating",
+      "fault_row": 120,
+      "fault_kind": "bitflip",
+      "strategy": "edge_restart",
+      "interval": 8,
+      "policy": "isolate",
+      "stream_size": 12676,
+      "failure_start": 120,
+      "failure_end": 127,
+      "span_rows": 8,
+      "bad_rows": 8,
+      "recovered_at": 128,
+      "affected_code_bytes": 422,
+      "lost_block_bytes": 422,
+      "unverified_block_bytes": 0,
+      "restart_overhead_bytes": 0
+    },
+    {
+      "content": "alternating",
+      "fault_row": 120,
+      "fault_kind": "bitflip",
+      "strategy": "edge_restart",
+      "interval": 8,
+      "policy": "delay",
+      "stream_size": 12676,
+      "failure_start": 120,
+      "failure_end": 120,
+      "span_rows": 1,
+      "bad_rows": 1,
+      "recovered_at": 121,
+      "affected_code_bytes": 51,
+      "lost_block_bytes": 51,
+      "unverified_block_bytes": 0,
+      "restart_overhead_bytes": 0
+    },
+    {
+      "content": "checker",
+      "fault_row": 60,
+      "fault_kind": "bitflip",
+      "strategy": "edge",
+      "interval": 0,
+      "policy": "isolate",
+      "stream_size": 12734,
+      "failure_start": 60,
+      "failure_end": 239,
+      "span_rows": 180,
+      "bad_rows": 180,
+      "recovered_at": null,
+      "affected_code_bytes": 9540,
+      "lost_block_bytes": 9540,
+      "unverified_block_bytes": 0,
+      "restart_overhead_bytes": 0
+    },
+    {
+      "content": "checker",
+      "fault_row": 60,
+      "fault_kind": "bitflip",
+      "strategy": "edge",
+      "interval": 0,
+      "policy": "delay",
+      "stream_size": 12734,
+      "failure_start": 60,
+      "failure_end": 61,
+      "span_rows": 2,
+      "bad_rows": 2,
+      "recovered_at": 62,
+      "affected_code_bytes": 106,
+      "lost_block_bytes": 53,
+      "unverified_block_bytes": 53,
+      "restart_overhead_bytes": 0
+    },
+    {
+      "content": "checker",
+      "fault_row": 60,
+      "fault_kind": "bitflip",
+      "strategy": "edge_restart",
+      "interval": 8,
+      "policy": "isolate",
+      "stream_size": 12676,
+      "failure_start": 60,
+      "failure_end": 63,
+      "span_rows": 4,
+      "bad_rows": 4,
+      "recovered_at": 64,
+      "affected_code_bytes": 212,
+      "lost_block_bytes": 212,
+      "unverified_block_bytes": 0,
+      "restart_overhead_bytes": 0
+    },
+    {
+      "content": "checker",
+      "fault_row": 60,
+      "fault_kind": "bitflip",
+      "strategy": "edge_restart",
+      "interval": 8,
+      "policy": "delay",
+      "stream_size": 12676,
+      "failure_start": 60,
+      "failure_end": 61,
+      "span_rows": 2,
+      "bad_rows": 2,
+      "recovered_at": 62,
+      "affected_code_bytes": 106,
+      "lost_block_bytes": 53,
+      "unverified_block_bytes": 53,
+      "restart_overhead_bytes": 0
+    }
+  ],
+  "elapsed_seconds": 3.417
+}
